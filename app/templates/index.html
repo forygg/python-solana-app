@@ -1,0 +1,139 @@
+<!doctype html>
+<html>
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Polygon ERC-20 Toolkit</title>
+	<style>
+		body { font-family: system-ui, sans-serif; margin: 20px; max-width: 900px; }
+		section { border: 1px solid #ddd; padding: 12px; margin-bottom: 16px; border-radius: 8px; }
+		label { display: block; margin: 6px 0 4px; }
+		input, button { padding: 8px; font-size: 14px; }
+		pre { background: #f7f7f7; padding: 8px; border-radius: 6px; overflow: auto; }
+		.row { display: flex; gap: 8px; align-items: center; }
+		.row input { flex: 1; }
+	</style>
+</head>
+<body>
+	<h1>Polygon ERC-20 Toolkit</h1>
+	<p>Use the forms below to call the API. Fill token address or set it in your .env.</p>
+
+	<section>
+		<h3>Settings</h3>
+		<div class="row">
+			<label>Token address</label>
+			<input id="token" placeholder="0x..." />
+			<button onclick="saveToken()">Save</button>
+		</div>
+		<small>Saved in localStorage. Leave empty to use server default.</small>
+	</section>
+
+	<section>
+		<h3>Level A: Get Balance</h3>
+		<label>Address</label>
+		<input id="addrA" placeholder="0x..." />
+		<div class="row">
+			<button onclick="callGetBalance()">Get balance (human)</button>
+			<button onclick="callGetBalanceRaw()">Get balance (raw)</button>
+		</div>
+		<pre id="outA"></pre>
+	</section>
+
+	<section>
+		<h3>Level B: Batch Balances</h3>
+		<label>Addresses (comma-separated)</label>
+		<input id="addrB" placeholder="0x...,0x..." />
+		<div class="row">
+			<button onclick="callBatch()">Human</button>
+			<button onclick="callBatchRaw()">Raw</button>
+		</div>
+		<pre id="outB"></pre>
+	</section>
+
+	<section>
+		<h3>Level C/D: Top Holders</h3>
+		<label>Top N</label>
+		<input id="topN" type="number" value="5" />
+		<div class="row">
+			<button onclick="callTop()">Get Top</button>
+			<button onclick="callTopWithTx()">Get Top with Last Tx</button>
+		</div>
+		<pre id="outTop"></pre>
+	</section>
+
+	<section>
+		<h3>Level E: Token Info</h3>
+		<button onclick="callTokenInfo()">Get Token Info</button>
+		<pre id="outInfo"></pre>
+	</section>
+
+	<script>
+		const getToken = () => localStorage.getItem('token_address') || document.getElementById('token').value || '';
+		const setOut = (id, data) => document.getElementById(id).textContent = JSON.stringify(data, null, 2);
+		function saveToken(){ localStorage.setItem('token_address', document.getElementById('token').value); }
+		function addrList(){
+			const raw = document.getElementById('addrB').value.trim();
+			if(!raw) return [];
+			return raw.split(',').map(s => s.trim()).filter(Boolean);
+		}
+
+		async function callGetBalance(){
+			const addr = document.getElementById('addrA').value.trim();
+			const token = getToken();
+			const url = new URL('/get_balance', window.location.origin);
+			url.searchParams.set('address', addr);
+			if(token) url.searchParams.set('token_address', token);
+			const res = await fetch(url);
+			setOut('outA', await res.json());
+		}
+		async function callGetBalanceRaw(){
+			const addr = document.getElementById('addrA').value.trim();
+			const token = getToken();
+			const url = new URL('/get_balance_raw', window.location.origin);
+			url.searchParams.set('address', addr);
+			if(token) url.searchParams.set('token_address', token);
+			const res = await fetch(url);
+			setOut('outA', await res.json());
+		}
+		async function callBatch(){
+			const token = getToken();
+			const res = await fetch('/get_balance_batch', {
+				method: 'POST', headers: {'Content-Type':'application/json'},
+				body: JSON.stringify({ addresses: addrList(), token_address: token || undefined })
+			});
+			setOut('outB', await res.json());
+		}
+		async function callBatchRaw(){
+			const token = getToken();
+			const res = await fetch('/get_balance_batch_raw', {
+				method: 'POST', headers: {'Content-Type':'application/json'},
+				body: JSON.stringify({ addresses: addrList(), token_address: token || undefined })
+			});
+			setOut('outB', await res.json());
+		}
+		async function callTop(){
+			const token = getToken();
+			const url = new URL('/get_top', window.location.origin);
+			url.searchParams.set('n', document.getElementById('topN').value);
+			if(token) url.searchParams.set('token_address', token);
+			const res = await fetch(url);
+			setOut('outTop', await res.json());
+		}
+		async function callTopWithTx(){
+			const token = getToken();
+			const url = new URL('/get_top_with_transactions', window.location.origin);
+			url.searchParams.set('n', document.getElementById('topN').value);
+			if(token) url.searchParams.set('token_address', token);
+			const res = await fetch(url);
+			setOut('outTop', await res.json());
+		}
+		async function callTokenInfo(){
+			const token = getToken();
+			const url = new URL('/get_token_info', window.location.origin);
+			if(token) url.searchParams.set('token_address', token);
+			const res = await fetch(url);
+			setOut('outInfo', await res.json());
+		}
+	</script>
+</body>
+</html>
